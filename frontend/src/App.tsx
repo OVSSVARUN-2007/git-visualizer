@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { NAV_ITEMS } from '@/components/layout/navigation';
 
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const EasyGuidePage = lazy(() => import('@/pages/EasyGuidePage').then((m) => ({ default: m.EasyGuidePage })));
 const RoadmapPage = lazy(() => import('@/pages/RoadmapPage').then((m) => ({ default: m.RoadmapPage })));
 const FundamentalsPage = lazy(() => import('@/pages/FundamentalsPage').then((m) => ({ default: m.FundamentalsPage })));
 const CommandExplorerPage = lazy(() => import('@/pages/CommandExplorerPage').then((m) => ({ default: m.CommandExplorerPage })));
@@ -54,6 +55,7 @@ export function App() {
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/easy-guide" element={<EasyGuidePage />} />
             <Route path="/roadmap" element={<RoadmapPage />} />
             <Route path="/fundamentals" element={<FundamentalsPage />} />
             <Route path="/commands" element={<CommandExplorerPage />} />

@@ -89,4 +89,14 @@ describe('GITVERSE UI & Navigation', () => {
       await screen.findByRole('heading', { name: /GITVERSE Mastery Certification Exam/i }, { timeout: 3000 })
     ).toBeInTheDocument();
   });
+
+  it('renders Easy Start 5-Min Plain English Guide and runs story step', async () => {
+    window.history.pushState({}, '', '/easy-guide');
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: /Understand Git in Plain English/i }, { timeout: 3000 })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /1\. Put file in Box/i }));
+    expect(screen.getByText(/Step 1 done/i)).toBeInTheDocument();
+  });
 });

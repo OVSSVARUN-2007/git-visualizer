@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  Sparkles,
   Map,
   Layers,
   TerminalSquare,
@@ -34,6 +35,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home / Dashboard', icon: LayoutDashboard, section: 'Learn' },
+  { to: '/easy-guide', label: 'Easy Start (5-Min Story)', icon: Sparkles, section: 'Learn' },
   { to: '/roadmap', label: 'Learning Roadmap', icon: Map, section: 'Learn' },
   { to: '/fundamentals', label: 'Git Fundamentals', icon: Layers, section: 'Learn' },
   { to: '/commands', label: 'Git Command Explorer', icon: TerminalSquare, section: 'Learn' },

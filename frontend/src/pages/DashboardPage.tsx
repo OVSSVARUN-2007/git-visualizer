@@ -10,6 +10,7 @@ import {
   FlaskConical,
   GitBranch,
   Play,
+  Sparkles,
   Swords,
   Target,
   TerminalSquare,
@@ -85,8 +86,14 @@ export function DashboardPage() {
             Understand Git. Visualize Everything. Master Version Control. Practice commands in a live commit DAG, explore internals, and solve real-world engineering incidents.
           </p>
           <div className="flex flex-wrap gap-2.5 pt-2">
-            <Link to={`/roadmap?lesson=${continueLesson.id}`}>
+            <Link to="/easy-guide">
               <Button variant="primary">
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                New to Git? Easy 5-Min Guide
+              </Button>
+            </Link>
+            <Link to={`/roadmap?lesson=${continueLesson.id}`}>
+              <Button variant="outline">
                 <Play className="w-4 h-4" aria-hidden="true" />
                 Continue: {continueLesson.title}
               </Button>
