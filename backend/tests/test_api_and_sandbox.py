@@ -125,3 +125,36 @@ def test_sandbox_security_blocks():
             json={"session_id": "../escape", "command": "git status"},
         )
         assert r4.status_code == 422
+
+
+def test_sandbox_file_crud_and_path_confinement():
+    with TestClient(app) as client:
+        sid = "file-crud-test"
+        client.post(f"/api/v1/sandbox/reset?session_id={sid}")
+
+        w = client.post(
+            "/api/v1/sandbox/file",
+            json={"session_id": sid, "path": "src/demo.ts", "content": "export const x = 42;\n"},
+        )
+        assert w.status_code == 200
+        assert w.json()["size"] > 0
+
+        ls = client.get(f"/api/v1/sandbox/files?session_id={sid}")
+        assert ls.status_code == 200
+        assert any(f["path"] == "src/demo.ts" for f in ls.json()["files"])
+
+        rd = client.get(f"/api/v1/sandbox/file?session_id={sid}&path=src/demo.ts")
+        assert rd.status_code == 200
+        assert "42" in rd.json()["content"]
+
+        # Reject path traversal and .git tampering
+        bad1 = client.post(
+            "/api/v1/sandbox/file",
+            json={"session_id": sid, "path": "../outside.txt", "content": "nope"},
+        )
+        assert bad1.status_code == 400
+        bad2 = client.post(
+            "/api/v1/sandbox/file",
+            json={"session_id": sid, "path": ".git/hooks/pre-commit", "content": "nope"},
+        )
+        assert bad2.status_code == 400

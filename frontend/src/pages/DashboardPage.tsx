@@ -6,6 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Flame,
+  FlaskConical,
   GitBranch,
   Play,
   Swords,
@@ -91,6 +92,12 @@ export function DashboardPage() {
               <Button variant="outline">
                 <GitBranch className="w-4 h-4" aria-hidden="true" />
                 Open Visual Lab
+              </Button>
+            </Link>
+            <Link to="/experiments">
+              <Button variant="secondary">
+                <FlaskConical className="w-4 h-4 text-[var(--git-orange)]" aria-hidden="true" />
+                Files &amp; Experiments
               </Button>
             </Link>
           </div>

@@ -53,6 +53,8 @@ interface GitverseState {
   undoLastCommand: () => void;
   resetRepo: (preset?: SampleRepoPreset) => void;
   editWorkingFile: (path: string, content: string) => void;
+  deleteWorkingFile: (path: string) => void;
+  importRepoState: (nextState: GitRepoState) => void;
   runInteractiveRebase: (ontoId: string, ontoLabel: string, todo: RebaseTodoItem[]) => CommandResult;
   setTerminalMode: (mode: TerminalMode) => void;
   setColorScheme: (pref: ColorSchemePreference) => void;
@@ -144,6 +146,27 @@ export const useGitverseStore = create<GitverseState>()(
             },
           },
         }));
+      },
+
+      deleteWorkingFile: (path) => {
+        set((s) => {
+          const nextTree = { ...s.repoState.workingTree };
+          delete nextTree[path];
+          return {
+            repoState: {
+              ...s.repoState,
+              workingTree: nextTree,
+            },
+          };
+        });
+      },
+
+      importRepoState: (nextState) => {
+        set({
+          repoState: nextState,
+          repoSnapshots: [],
+          commandHistory: [],
+        });
       },
 
       runInteractiveRebase: (ontoId, ontoLabel, todo) => {

@@ -8,6 +8,7 @@ const RoadmapPage = lazy(() => import('@/pages/RoadmapPage').then((m) => ({ defa
 const FundamentalsPage = lazy(() => import('@/pages/FundamentalsPage').then((m) => ({ default: m.FundamentalsPage })));
 const CommandExplorerPage = lazy(() => import('@/pages/CommandExplorerPage').then((m) => ({ default: m.CommandExplorerPage })));
 const VisualizerPage = lazy(() => import('@/pages/VisualizerPage').then((m) => ({ default: m.VisualizerPage })));
+const ExperimentsLabPage = lazy(() => import('@/pages/ExperimentsLabPage').then((m) => ({ default: m.ExperimentsLabPage })));
 const TerminalPage = lazy(() => import('@/pages/TerminalPage').then((m) => ({ default: m.TerminalPage })));
 const BranchPlaygroundPage = lazy(() => import('@/pages/BranchPlaygroundPage').then((m) => ({ default: m.BranchPlaygroundPage })));
 const MergeSimulatorPage = lazy(() => import('@/pages/MergeSimulatorPage').then((m) => ({ default: m.MergeSimulatorPage })));
@@ -56,6 +57,7 @@ export function App() {
             <Route path="/fundamentals" element={<FundamentalsPage />} />
             <Route path="/commands" element={<CommandExplorerPage />} />
             <Route path="/visualizer" element={<VisualizerPage />} />
+            <Route path="/experiments" element={<ExperimentsLabPage />} />
             <Route path="/terminal" element={<TerminalPage />} />
             <Route path="/branches" element={<BranchPlaygroundPage />} />
             <Route path="/merge" element={<MergeSimulatorPage />} />

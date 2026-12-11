@@ -11,6 +11,7 @@ import {
   getHeadCommitId,
   getHeadSnapshot,
   getReachableCommitIds,
+  matchGitignoreRule,
   pushReflog,
   resolveRevision,
   threeWayMergeSnapshots,
@@ -441,6 +442,8 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
         const allPaths = new Set([...Object.keys(state.workingTree), ...Object.keys(state.index)]);
         for (const p of allPaths) {
           if (p in state.workingTree) {
+            // Skip untracked files matched by .gitignore
+            if (!(p in state.index) && matchGitignoreRule(state, p)) continue;
             state.index[p] = state.workingTree[p];
             markConflictsResolvedIfClean(state, p);
           } else {
@@ -450,7 +453,7 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
         return okResult(
           state,
           '',
-          'Staged all Working Directory modifications, new files, and deletions into the Index.',
+          'Staged all non-ignored Working Directory modifications, new files, and deletions into the Index.',
           ['working-to-index']
         );
       }
@@ -727,22 +730,59 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
 
     case 'diff': {
       const cached = subArgs.includes('--cached') || subArgs.includes('--staged');
-      const left = cached ? getHeadSnapshot(state) : state.index;
-      const right = cached ? state.index : state.workingTree;
+      const statOnly = subArgs.includes('--stat');
+      const positional = subArgs.filter((a) => !a.startsWith('-'));
+
+      let left: Record<string, string>;
+      let right: Record<string, string>;
+      let explanation = '';
+
+      const rangeArg = positional.find((p) => p.includes('..'));
+      if (rangeArg) {
+        const triple = rangeArg.includes('...');
+        const [rawA, rawB] = rangeArg.split(triple ? '...' : '..');
+        const idA = resolveRevision(state, rawA || 'HEAD');
+        const idB = resolveRevision(state, rawB || 'HEAD');
+        if (!idA || !idB) {
+          return errResult(state, `fatal: bad revision '${rangeArg}'`, 'Could not resolve range commits.', 128);
+        }
+        const baseId = triple ? (findMergeBase(state, idA, idB) ?? idA) : idA;
+        left = state.objects.commits[baseId].snapshot;
+        right = state.objects.commits[idB].snapshot;
+        explanation = triple
+          ? `Compared merge-base (${baseId.slice(0, 7)}) against \`${rawB || 'HEAD'}\`.`
+          : `Compared commit \`${rawA}\` against \`${rawB}\`.`;
+      } else if (positional.length === 2) {
+        const idA = resolveRevision(state, positional[0]);
+        const idB = resolveRevision(state, positional[1]);
+        if (!idA || !idB) {
+          return errResult(state, `fatal: ambiguous argument`, 'Could not resolve revisions.', 128);
+        }
+        left = state.objects.commits[idA].snapshot;
+        right = state.objects.commits[idB].snapshot;
+        explanation = `Compared \`${positional[0]}\` against \`${positional[1]}\`.`;
+      } else {
+        left = cached ? getHeadSnapshot(state) : state.index;
+        right = cached ? state.index : state.workingTree;
+        explanation = cached
+          ? 'Compared Staging Area (Index) against HEAD.'
+          : 'Compared Working Directory against Staging Area (Index).';
+      }
+
       const allPaths = new Set([...Object.keys(left), ...Object.keys(right)]);
       const chunks: string[] = [];
       for (const p of Array.from(allPaths).sort()) {
         if (left[p] !== right[p]) {
-          chunks.push(computeLineDiff(p, left[p], right[p]));
+          if (statOnly) {
+            const oldLines = left[p]?.split('\n').length ?? 0;
+            const newLines = right[p]?.split('\n').length ?? 0;
+            chunks.push(` ${p} | ${Math.abs(newLines - oldLines) + 1} ${newLines >= oldLines ? '+' : '-'}`);
+          } else {
+            chunks.push(computeLineDiff(p, left[p], right[p]));
+          }
         }
       }
-      return okResult(
-        state,
-        chunks.join('\n'),
-        cached
-          ? 'Compared Staging Area (Index) against HEAD.'
-          : 'Compared Working Directory against Staging Area (Index).'
-      );
+      return okResult(state, chunks.join('\n'), explanation);
     }
 
     case 'branch': {
@@ -1988,16 +2028,14 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
     case 'check-ignore': {
       const path = subArgs.find((a) => !a.startsWith('-'));
       if (!path) return errResult(state, 'fatal: no path specified', 'Provide a path to test against `.gitignore`.');
-      const ignoreContent = state.workingTree['.gitignore'] ?? '';
-      const rules = ignoreContent.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-      const matchedLine = rules.findIndex((r) => path === r || path.startsWith(r.replace(/\/$/, '') + '/') || (r.startsWith('*.') && path.endsWith(r.slice(1))));
-      if (matchedLine === -1) {
+      const hit = matchGitignoreRule(state, path);
+      if (!hit) {
         return errResult(state, '', `Path \`${path}\` is NOT ignored by \`.gitignore\`.`, 1);
       }
       return okResult(
         state,
-        `.gitignore:${matchedLine + 1}:${rules[matchedLine]}\t${path}`,
-        `Path \`${path}\` matched ignore rule \`${rules[matchedLine]}\` in \`.gitignore\`.`
+        `.gitignore:${hit.line}:${hit.rule}\t${path}`,
+        `Path \`${path}\` matched ignore rule \`${hit.rule}\` on line ${hit.line} of \`.gitignore\`.`
       );
     }
 

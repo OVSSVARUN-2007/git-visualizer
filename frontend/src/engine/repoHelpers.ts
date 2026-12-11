@@ -278,6 +278,44 @@ export function getReachableCommitIds(state: GitRepoState): Set<string> {
   return reachable;
 }
 
+export function matchGitignoreRule(
+  state: GitRepoState,
+  filePath: string
+): { ignored: boolean; line: number; rule: string } | null {
+  const raw = state.workingTree['.gitignore'] ?? '';
+  if (!raw) return null;
+  const lines = raw.split('\n');
+  let matched: { ignored: boolean; line: number; rule: string } | null = null;
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('#')) return;
+    const negated = trimmed.startsWith('!');
+    const pattern = negated ? trimmed.slice(1) : trimmed;
+    const cleanDir = pattern.replace(/\/$/, '');
+    const baseName = filePath.split('/').pop() ?? filePath;
+
+    let isMatch = false;
+    if (pattern.endsWith('/')) {
+      isMatch = filePath.startsWith(cleanDir + '/') || filePath.includes('/' + cleanDir + '/');
+    } else if (pattern.startsWith('*.')) {
+      isMatch = filePath.endsWith(pattern.slice(1));
+    } else if (pattern.includes('*')) {
+      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+      isMatch = new RegExp(`^${escaped}$`).test(filePath) || new RegExp(`^${escaped}$`).test(baseName);
+    } else {
+      isMatch =
+        filePath === cleanDir ||
+        baseName === cleanDir ||
+        filePath.startsWith(cleanDir + '/');
+    }
+
+    if (isMatch) {
+      matched = { ignored: !negated, line: idx + 1, rule: trimmed };
+    }
+  });
+  return matched && (matched as { ignored: boolean }).ignored ? matched : null;
+}
+
 export function getFileStatuses(state: GitRepoState): FileStatus[] {
   const headSnap = getHeadSnapshot(state);
   const conflictPaths = new Set<string>();
@@ -314,6 +352,9 @@ export function getFileStatuses(state: GitRepoState): FileStatus[] {
     const inWork = path in state.workingTree;
 
     if (!inHead && !inIndex && inWork) {
+      if (matchGitignoreRule(state, path)) {
+        continue;
+      }
       statuses.push({ path, indexStatus: ' ', workingStatus: '?', category: 'untracked' });
       continue;
     }

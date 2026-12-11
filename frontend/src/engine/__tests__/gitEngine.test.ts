@@ -134,4 +134,31 @@ describe('Git simulation engine', () => {
     const n2 = executeGitCommand(n1.state, 'git notes show HEAD');
     expect(n2.stdout).toBe('reviewed');
   });
+
+  it('filters untracked files via .gitignore and supports commit-range diffs', () => {
+    let state = createSampleRepo('basic');
+    state = {
+      ...state,
+      workingTree: {
+        ...state.workingTree,
+        '.gitignore': '*.log\ndist/\n!keep.log\n',
+        'debug.log': 'ignore me\n',
+        'keep.log': 'track me\n',
+        'dist/app.js': 'bundle\n',
+      },
+    };
+    const st = executeGitCommand(state, 'git status');
+    expect(st.stdout).not.toContain('debug.log');
+    expect(st.stdout).not.toContain('dist/app.js');
+    expect(st.stdout).toContain('keep.log');
+
+    const added = executeGitCommand(state, 'git add .');
+    expect('debug.log' in added.state.index).toBe(false);
+    expect('keep.log' in added.state.index).toBe(true);
+
+    const branched = createSampleRepo('branched');
+    const diffRange = executeGitCommand(branched, 'git diff main..feature/auth');
+    expect(diffRange.ok).toBe(true);
+    expect(diffRange.stdout).toContain('auth.ts');
+  });
 });

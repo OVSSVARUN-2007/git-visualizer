@@ -44,4 +44,20 @@ describe('GITVERSE UI & Navigation', () => {
     fireEvent.click(btn);
     expect(screen.getByLabelText(/Search GITVERSE/i)).toBeInTheDocument();
   });
+
+  it('renders Files & Experiments Lab, creates a file, and runs an experiment', async () => {
+    window.history.pushState({}, '', '/experiments');
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: /Files & Git Command Experiments Studio/i })
+    ).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText(/New file path/i);
+    fireEvent.change(fileInput, { target: { value: 'src/experiment.ts' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Create$/i }));
+    expect(screen.getAllByText('src/experiment.ts').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /Run Complete Experiment/i }));
+    expect(screen.getByText(/Experiment Command Journal/i)).toBeInTheDocument();
+  });
 });

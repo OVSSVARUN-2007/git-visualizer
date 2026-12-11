@@ -12,6 +12,7 @@ import {
   Users,
   Workflow,
   AlertTriangle,
+  FlaskConical,
   Swords,
   LifeBuoy,
   Wrench,
@@ -37,6 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/commands', label: 'Git Command Explorer', icon: TerminalSquare, section: 'Learn' },
 
   { to: '/visualizer', label: 'Git Visualizer', icon: GitGraph, section: 'Visual Labs' },
+  { to: '/experiments', label: 'Files & Experiments Lab', icon: FlaskConical, section: 'Visual Labs' },
   { to: '/terminal', label: 'Interactive Git Terminal', icon: Terminal, section: 'Visual Labs' },
   { to: '/branches', label: 'Branch Playground', icon: GitBranch, section: 'Visual Labs' },
   { to: '/merge', label: 'Merge Simulator', icon: GitMerge, section: 'Visual Labs' },

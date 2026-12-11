@@ -5,6 +5,7 @@ import { getCurrentBranch, type SampleRepoPreset } from '@/engine/repoHelpers';
 import type { GitCommit } from '@/engine/types';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
 import { CommitInspector } from '@/components/visualizer/CommitInspector';
+import { CommitDiffComparator } from '@/components/visualizer/CommitDiffComparator';
 import { ThreeStageVisualizer } from '@/components/visualizer/ThreeStageVisualizer';
 import { GitTerminal } from '@/components/terminal/GitTerminal';
 import { Button } from '@/components/ui/Button';
@@ -39,6 +40,7 @@ export function VisualizerPage() {
     undoLastCommand,
     resetRepo,
     editWorkingFile,
+    importRepoState,
     commandHistory,
   } = useGitverseStore();
 
@@ -172,6 +174,8 @@ export function VisualizerPage() {
         onRunCommand={(cmd) => runCommand(cmd)}
         onEditFile={editWorkingFile}
       />
+
+      <CommitDiffComparator state={repoState} onImportState={importRepoState} />
     </div>
   );
 }

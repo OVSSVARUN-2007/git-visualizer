@@ -132,6 +132,35 @@ def reset_sandbox(session_id: str) -> None:
             child.unlink(missing_ok=True)
 
 
+def list_sandbox_files(session_id: str) -> list[dict[str, object]]:
+    ws = _safe_workspace(session_id)
+    items: list[dict[str, object]] = []
+    for path in sorted(ws.rglob("*")):
+        rel = path.relative_to(ws)
+        if ".git" in rel.parts or not path.is_file():
+            continue
+        items.append({"path": rel.as_posix(), "size": path.stat().st_size})
+    return items
+
+
+def read_sandbox_file(session_id: str, rel_path: str) -> str:
+    ws = _safe_workspace(session_id)
+    target = _safe_file_path(ws, rel_path)
+    if not target.is_file():
+        raise FileNotFoundError(f"File '{rel_path}' not found")
+    return target.read_text(encoding="utf-8", errors="replace")
+
+
+def write_sandbox_file(session_id: str, rel_path: str, content: str) -> int:
+    if len(content.encode("utf-8")) > 131072:
+        raise ValueError("File exceeds 128 KB sandbox limit")
+    ws = _safe_workspace(session_id)
+    target = _safe_file_path(ws, rel_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content, encoding="utf-8")
+    return target.stat().st_size
+
+
 def execute_sandbox_command(session_id: str, raw_command: str) -> SandboxResult:
     settings = get_settings()
     ws = _safe_workspace(session_id)
