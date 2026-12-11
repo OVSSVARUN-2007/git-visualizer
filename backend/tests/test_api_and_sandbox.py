@@ -10,6 +10,21 @@ def test_health_endpoint():
         assert resp.json()["status"] == "ok"
 
 
+def test_seeded_catalog_endpoints():
+    with TestClient(app) as client:
+        mods = client.get("/api/v1/catalog/modules")
+        assert mods.status_code == 200
+        assert len(mods.json()) == 18
+
+        cmds = client.get("/api/v1/catalog/commands?kind=plumbing")
+        assert cmds.status_code == 200
+        assert any(c["name"] == "git cat-file" for c in cmds.json())
+
+        challenges = client.get("/api/v1/catalog/challenges")
+        assert challenges.status_code == 200
+        assert len(challenges.json()) == 10
+
+
 def test_auth_and_progress_sync():
     with TestClient(app) as client:
         # Register

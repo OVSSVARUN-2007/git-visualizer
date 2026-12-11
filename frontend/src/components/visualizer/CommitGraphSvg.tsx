@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import * as d3 from 'd3';
-import { GitCommit as GitCommitIcon, GitBranch, Tag, Eye, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { GitCommit as GitCommitIcon, GitBranch, Tag, Eye, EyeOff, ZoomIn, ZoomOut, RotateCcw, ArrowRightLeft } from 'lucide-react';
 import { getHeadCommitId, getReachableCommitIds } from '@/engine/repoHelpers';
 import type { GitCommit, GitRepoState } from '@/engine/types';
 import { Badge } from '@/components/ui/Badge';
@@ -45,17 +45,19 @@ export function CommitGraphSvg({
   title = 'Interactive Git Commit Graph',
 }: CommitGraphSvgProps) {
   const [zoom, setZoom] = useState(1);
+  const [showDangling, setShowDangling] = useState(true);
+  const [vertical, setVertical] = useState(false);
 
   const layout = useMemo(() => {
-    const commits = Object.values(state.objects.commits).sort((a, b) =>
-      a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0
-    );
+    const reachableSet = getReachableCommitIds(state);
+    const commits = Object.values(state.objects.commits)
+      .filter((c) => showDangling || reachableSet.has(c.id))
+      .sort((a, b) => (a.timestamp < b.timestamp ? -1 : a.timestamp > b.timestamp ? 1 : 0));
 
     if (commits.length === 0) {
       return { nodes: [] as PositionedCommit[], edges: [] as { from: PositionedCommit; to: PositionedCommit; isMergeEdge: boolean }[], width: 640, height: 220 };
     }
 
-    const reachableSet = getReachableCommitIds(state);
     const headId = getHeadCommitId(state);
 
     // Assign lanes: main/first-parent chain gets lane 0, branches diverge to lane 1+
@@ -108,8 +110,8 @@ export function CommitGraphSvg({
 
       return {
         commit,
-        x: padX + idx * colSpacing,
-        y: padY + lane * rowSpacing,
+        x: vertical ? 110 + lane * (compact ? 110 : 130) : padX + idx * colSpacing,
+        y: vertical ? padY + idx * (compact ? 68 : 78) : padY + lane * rowSpacing,
         lane,
         reachable: reachableSet.has(commit.id),
         branches,
@@ -131,14 +133,20 @@ export function CommitGraphSvg({
     }
 
     const maxLane = Math.max(0, ...nodes.map((n) => n.lane));
-    const width = Math.max(640, padX * 2 + (commits.length - 1) * colSpacing + 120);
-    const totalHeight = Math.max(height, padY * 2 + maxLane * rowSpacing + 60);
+    const width = vertical
+      ? Math.max(520, 180 + maxLane * (compact ? 110 : 130) + 180)
+      : Math.max(640, padX * 2 + (commits.length - 1) * colSpacing + 120);
+    const totalHeight = vertical
+      ? Math.max(height, padY * 2 + (commits.length - 1) * (compact ? 68 : 78) + 80)
+      : Math.max(height, padY * 2 + maxLane * rowSpacing + 60);
 
     return { nodes, edges, width, height: totalHeight };
-  }, [state, compact, height]);
+  }, [state, compact, height, showDangling, vertical]);
 
-  const linkGen = d3
-    .linkHorizontal<{ source: [number, number]; target: [number, number] }, [number, number]>()
+  const linkGen = (vertical
+    ? d3.linkVertical<{ source: [number, number]; target: [number, number] }, [number, number]>()
+    : d3.linkHorizontal<{ source: [number, number]; target: [number, number] }, [number, number]>()
+  )
     .x((d) => d[0])
     .y((d) => d[1]);
 
@@ -180,6 +188,25 @@ export function CommitGraphSvg({
           {state.HEAD.type === 'detached' && <Badge tone="red">Detached HEAD</Badge>}
         </div>
         <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant={vertical ? 'primary' : 'ghost'}
+            onClick={() => setVertical((v) => !v)}
+            title="Toggle horizontal/vertical DAG layout"
+            aria-label="Toggle DAG orientation"
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{vertical ? 'Vertical' : 'Horizontal'}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant={showDangling ? 'ghost' : 'outline'}
+            onClick={() => setShowDangling((s) => !s)}
+            title="Show/hide unreachable dangling commits"
+            aria-label="Toggle unreachable commits"
+          >
+            {showDangling ? <Eye className="w-3.5 h-3.5" aria-hidden="true" /> : <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />}
+          </Button>
           <Button
             size="sm"
             variant="ghost"
@@ -230,19 +257,20 @@ export function CommitGraphSvg({
           </defs>
 
           {/* Subtle lane guidelines */}
-          {Array.from(new Set(layout.nodes.map((n) => n.lane))).map((lane) => (
-            <line
-              key={`lane-${lane}`}
-              x1={24}
-              x2={layout.width - 24}
-              y1={68 + lane * (compact ? 64 : 76)}
-              y2={68 + lane * (compact ? 64 : 76)}
-              stroke="var(--border-default)"
-              strokeDasharray="4 6"
-              strokeWidth={1}
-              opacity={0.65}
-            />
-          ))}
+          {!vertical &&
+            Array.from(new Set(layout.nodes.map((n) => n.lane))).map((lane) => (
+              <line
+                key={`lane-${lane}`}
+                x1={24}
+                x2={layout.width - 24}
+                y1={68 + lane * (compact ? 64 : 76)}
+                y2={68 + lane * (compact ? 64 : 76)}
+                stroke="var(--border-default)"
+                strokeDasharray="4 6"
+                strokeWidth={1}
+                opacity={0.65}
+              />
+            ))}
 
           {/* Parent -> Child edges */}
           {layout.edges.map((edge) => {

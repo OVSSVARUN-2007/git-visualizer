@@ -113,4 +113,25 @@ describe('Git simulation engine', () => {
     expect(res.ok).toBe(false);
     expect(res.stderr).toContain('not supported in Simulation Mode');
   });
+
+  it('supports plumbing write-tree, commit-tree, notes, and check-ignore', () => {
+    let state = createSampleRepo('basic');
+    state = executeGitCommand(state, 'echo "node_modules/" > .gitignore').state;
+    const ig = executeGitCommand(state, 'git check-ignore node_modules/pkg.js');
+    expect(ig.ok).toBe(true);
+    expect(ig.stdout).toContain('.gitignore:1:node_modules/');
+
+    const wt = executeGitCommand(state, 'git write-tree');
+    expect(wt.ok).toBe(true);
+    expect(wt.stdout.length).toBe(40);
+
+    const ct = executeGitCommand(wt.state, `git commit-tree ${wt.stdout} -p HEAD -m "raw commit"`);
+    expect(ct.ok).toBe(true);
+    expect(ct.stdout.length).toBe(40);
+
+    const n1 = executeGitCommand(ct.state, 'git notes add -m "reviewed" HEAD');
+    expect(n1.ok).toBe(true);
+    const n2 = executeGitCommand(n1.state, 'git notes show HEAD');
+    expect(n2.stdout).toBe('reviewed');
+  });
 });

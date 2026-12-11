@@ -173,4 +173,173 @@ export const PRACTICE_CHALLENGES: PracticeChallenge[] = [
       return { passed: true, feedback: 'Commit rescued from reflog and anchored safely to a branch!' };
     },
   },
+  {
+    id: 'ch-stage-selective',
+    title: 'Amend Commit & Clean Working Tree',
+    difficulty: 'beginner',
+    category: 'Commits',
+    xp: 120,
+    scenario: 'Your latest commit on `main` needs a clearer message (`feat: production config`) and an updated `README.md`.',
+    objective: 'Append a line to `README.md`, stage it, and update the latest commit using `git commit --amend -m "feat: production config"`.',
+    preset: 'basic',
+    instructions: [
+      'Append text to `README.md` (`echo "Production ready" >> README.md`).',
+      'Stage `README.md` with `git add README.md`.',
+      'Amend the commit with `git commit --amend -m "feat: production config"`.',
+    ],
+    hints: [
+      'Run `echo "Production ready" >> README.md` then `git add README.md`.',
+      'Run `git commit --amend -m "feat: production config"`.',
+    ],
+    expectedOutcome: 'The tip commit of `main` has message `"feat: production config"` and includes `"Production ready"` in `README.md`.',
+    solutionCommands: [
+      'echo "Production ready" >> README.md',
+      'git add README.md',
+      'git commit --amend -m "feat: production config"',
+    ],
+    explanation: '`git commit --amend` replaces the tip commit with a new SHA-1 keeping the same parent.',
+    validate: (state) => {
+      const tip = state.branches['main'];
+      const c = tip ? state.objects.commits[tip] : null;
+      if (!c) return { passed: false, feedback: 'No commit found on `main`.' };
+      if (c.message !== 'feat: production config') {
+        return { passed: false, feedback: 'Tip commit message must be `"feat: production config"`.' };
+      }
+      if (!c.snapshot['README.md']?.includes('Production ready')) {
+        return { passed: false, feedback: 'Stage updated `README.md` containing `"Production ready"` before amending.' };
+      }
+      return { passed: true, feedback: 'Amended commit cleanly with updated snapshot and message!' };
+    },
+  },
+  {
+    id: 'ch-stash-switch',
+    title: 'Stash WIP & Context Switch',
+    difficulty: 'intermediate',
+    category: 'Stashing',
+    xp: 200,
+    scenario: 'You edited `README.md` on `main`, but must inspect `feature/auth` cleanly and then restore your WIP edit back on `main`.',
+    objective: 'Stash your dirty change (`git stash`), switch to `feature/auth` and back to `main`, and pop the stash (`git stash pop`).',
+    preset: 'branched',
+    instructions: [
+      'Create a dirty change: `echo "wip note" >> README.md`.',
+      'Save it with `git stash push -m "wip note"`.',
+      'Switch to `feature/auth`, switch back to `main`, and restore with `git stash pop`.',
+    ],
+    hints: [
+      'Run `echo "wip note" >> README.md` then `git stash`.',
+      'After `git switch feature/auth` and `git switch main`, run `git stash pop`.',
+    ],
+    expectedOutcome: 'You are back on `main`, stash list is empty, and `README.md` contains `"wip note"`.',
+    solutionCommands: [
+      'echo "wip note" >> README.md',
+      'git stash push -m "wip note"',
+      'git switch feature/auth',
+      'git switch main',
+      'git stash pop',
+    ],
+    explanation: '`git stash` safely parks uncommitted work so branch switches remain conflict-free.',
+    validate: (state, history) => {
+      if (state.HEAD.type !== 'branch' || state.HEAD.ref !== 'main') {
+        return { passed: false, feedback: 'Return to branch `main`.' };
+      }
+      if (!history.some((c) => c.includes('git switch feature/auth'))) {
+        return { passed: false, feedback: 'Practice switching to `feature/auth` while stashed first.' };
+      }
+      if (state.stashes.length > 0) {
+        return { passed: false, feedback: 'Pop the stash with `git stash pop` so the stack is empty.' };
+      }
+      if (!state.workingTree['README.md']?.includes('wip note')) {
+        return { passed: false, feedback: 'Make sure `"wip note"` is restored in `README.md`.' };
+      }
+      return { passed: true, feedback: 'Context switched and stashed WIP restored cleanly!' };
+    },
+  },
+  {
+    id: 'ch-cherry-pick',
+    title: 'Cherry-Pick a Targeted Auth Commit',
+    difficulty: 'intermediate',
+    category: 'Branching',
+    xp: 220,
+    scenario: 'Only the validation commit at the tip of `feature/auth` is needed urgently on `main`, without merging the rest of the branch.',
+    objective: 'Run `git cherry-pick feature/auth` while on `main` to copy that commit onto `main`.',
+    preset: 'branched',
+    instructions: [
+      'Verify you are on `main` (`git status`).',
+      'Copy the tip commit of `feature/auth` using `git cherry-pick feature/auth`.',
+    ],
+    hints: ['Run `git cherry-pick feature/auth` while on `main`.'],
+    expectedOutcome: '`main` advances with a new single-parent commit carrying the `feature/auth` tip message.',
+    solutionCommands: ['git cherry-pick feature/auth'],
+    explanation: 'Cherry-pick applies a single commit diff as a fresh commit on HEAD without merging branch topology.',
+    validate: (state) => {
+      const tip = state.branches['main'];
+      const c = tip ? state.objects.commits[tip] : null;
+      if (!c || c.parents.length !== 1 || !c.message.includes('validate non-empty username')) {
+        return { passed: false, feedback: 'Cherry-pick `feature/auth` onto `main`.' };
+      }
+      return { passed: true, feedback: 'Targeted commit cherry-picked onto `main`!' };
+    },
+  },
+  {
+    id: 'ch-safe-revert',
+    title: 'Safely Revert a Pushed Commit',
+    difficulty: 'advanced',
+    category: 'Recovery',
+    xp: 300,
+    scenario: 'The latest commit on `main` (`feat: add healthcheck endpoint`) was already pushed to `origin` and caused a regression.',
+    objective: 'Undo the commit without rewriting shared history using `git revert HEAD`.',
+    preset: 'branched',
+    instructions: [
+      'Inspect `git log --oneline` to confirm the tip commit on `main`.',
+      'Run `git revert HEAD` to create a safe inverse commit.',
+    ],
+    hints: ['Run `git revert HEAD` while on `main`.'],
+    expectedOutcome: '`main` has a new `Revert "feat: add healthcheck endpoint"` commit and `health.ts` is removed.',
+    solutionCommands: ['git revert HEAD'],
+    explanation: '`git revert` preserves immutable public history while cleanly cancelling the unwanted diff.',
+    validate: (state) => {
+      const tip = state.branches['main'];
+      const c = tip ? state.objects.commits[tip] : null;
+      if (!c || !c.message.startsWith('Revert "') || 'health.ts' in c.snapshot) {
+        return { passed: false, feedback: 'Run `git revert HEAD` on `main`.' };
+      }
+      return { passed: true, feedback: 'Public commit safely inverted via `git revert`!' };
+    },
+  },
+  {
+    id: 'ch-plumbing-commit',
+    title: 'Craft a Commit Using Plumbing Commands',
+    difficulty: 'expert',
+    category: 'Internals',
+    xp: 550,
+    scenario: 'Understand what `git commit` does under the hood by creating an annotated Tree and Commit directly with plumbing commands.',
+    objective: 'Create `plumbing.txt`, stage it with `git update-index --add plumbing.txt`, write a Tree via `git write-tree`, and inspect `git ls-files --stage`.',
+    preset: 'basic',
+    instructions: [
+      'Create a file: `echo "plumbing works" > plumbing.txt`.',
+      'Stage it via plumbing: `git update-index --add plumbing.txt`.',
+      'Run `git write-tree` and `git ls-files --stage`.',
+    ],
+    hints: [
+      'Run `echo "plumbing works" > plumbing.txt` then `git update-index --add plumbing.txt`.',
+      'Run `git write-tree` and `git ls-files --stage`.',
+    ],
+    expectedOutcome: '`plumbing.txt` is indexed in `.git/index` and serialized into a Tree object in `.git/objects`.',
+    solutionCommands: [
+      'echo "plumbing works" > plumbing.txt',
+      'git update-index --add plumbing.txt',
+      'git write-tree',
+      'git ls-files --stage',
+    ],
+    explanation: 'Porcelain `git add` + `git commit` internally invoke `update-index`, `write-tree`, `commit-tree`, and `update-ref`.',
+    validate: (state, history) => {
+      if (!('plumbing.txt' in state.index)) {
+        return { passed: false, feedback: 'Index `plumbing.txt` using `git update-index --add plumbing.txt`.' };
+      }
+      if (!history.some((c) => c.startsWith('git write-tree'))) {
+        return { passed: false, feedback: 'Run `git write-tree` to serialize the Index into a Tree object.' };
+      }
+      return { passed: true, feedback: 'Plumbing tree object written directly from `.git/index`!' };
+    },
+  },
 ];

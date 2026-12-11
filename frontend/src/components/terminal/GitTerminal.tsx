@@ -60,6 +60,28 @@ export function GitTerminal({
   branchRef.current = branchLabel;
   const simExecutorRef = useRef(onExecuteSimulation);
   simExecutorRef.current = onExecuteSimulation;
+  const wsRef = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'real' || typeof WebSocket === 'undefined') {
+      wsRef.current?.close();
+      wsRef.current = null;
+      return;
+    }
+    try {
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${window.location.host}/api/v1/sandbox/ws/${sandboxSessionId}`);
+      ws.onopen = () => setSandboxStatus('ready');
+      ws.onerror = () => setSandboxStatus('ready'); // HTTP fallback still works
+      wsRef.current = ws;
+      return () => {
+        ws.close();
+        wsRef.current = null;
+      };
+    } catch {
+      return;
+    }
+  }, [mode, sandboxSessionId]);
 
   const writePrompt = (term: XTerm) => {
     const tag = modeRef.current === 'real' ? '\x1b[32m[REAL-SANDBOX]\x1b[0m' : '\x1b[33m[SIM]\x1b[0m';
@@ -100,8 +122,40 @@ export function GitTerminal({
       return;
     }
 
-    // Real Execution Mode -> isolated FastAPI Git sandbox
+    // Real Execution Mode -> isolated FastAPI Git sandbox (WebSocket when open, HTTP fallback)
     setSandboxStatus('running');
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        const data = await new Promise<{
+          ok?: boolean;
+          exit_code?: number;
+          stdout?: string;
+          stderr?: string;
+          isolation_mode?: string;
+        }>((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('WS timeout')), 6000);
+          ws.onmessage = (ev) => {
+            clearTimeout(timer);
+            resolve(JSON.parse(String(ev.data)));
+          };
+          ws.send(cmd);
+        });
+        setSandboxStatus('ready');
+        if (term) {
+          if (data.stdout) term.write('\r\n' + String(data.stdout).replace(/\n/g, '\r\n'));
+          if (data.stderr) term.write('\r\n\x1b[31m' + String(data.stderr).replace(/\n/g, '\r\n') + '\x1b[0m');
+          writePrompt(term);
+        }
+        setLastExplanation(
+          `Executed real \`git\` over WebSocket inside ${data.isolation_mode ?? 'sandbox'} (exit ${data.exit_code ?? 0}).`
+        );
+        return;
+      } catch {
+        // Fallback to HTTP POST /api/v1/sandbox/exec
+      }
+    }
+
     try {
       const resp = await fetch('/api/v1/sandbox/exec', {
         method: 'POST',
@@ -278,8 +332,25 @@ export function GitTerminal({
               </button>
             </div>
           )}
-          {onReset && (
-            <Button size="sm" variant="ghost" onClick={onReset} title="Reset workspace">
+          {(onReset || mode === 'real') && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={async () => {
+                if (mode === 'real') {
+                  try {
+                    await fetch(`/api/v1/sandbox/reset?session_id=${encodeURIComponent(sandboxSessionId)}`, {
+                      method: 'POST',
+                    });
+                    setLastExplanation('Reset isolated Real Git Sandbox workspace.');
+                  } catch {
+                    setSandboxStatus('offline');
+                  }
+                }
+                onReset?.();
+              }}
+              title="Reset workspace"
+            >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> Reset
             </Button>
           )}

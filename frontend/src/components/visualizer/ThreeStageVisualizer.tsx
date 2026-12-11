@@ -12,6 +12,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { getFileStatuses, getHeadCommitId, getHeadSnapshot } from '@/engine/repoHelpers';
+import { gitBlobHash } from '@/engine/hash';
 import type { GitRepoState } from '@/engine/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -29,6 +30,7 @@ export function ThreeStageVisualizer({
 }: ThreeStageVisualizerProps) {
   const [newFileName, setNewFileName] = useState('');
   const [commitMsg, setCommitMsg] = useState('');
+  const [inspectedFile, setInspectedFile] = useState<string | null>(null);
 
   const statuses = getFileStatuses(state);
   const statusMap = new Map(statuses.map((s) => [s.path, s]));
@@ -108,7 +110,13 @@ export function ThreeStageVisualizer({
                     >
                       <div className="min-w-0 flex items-center gap-2">
                         <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-                        <span className="text-xs font-mono truncate">{file}</span>
+                        <button
+                          type="button"
+                          onClick={() => setInspectedFile(file)}
+                          className="text-xs font-mono truncate hover:text-[var(--git-orange)] hover:underline cursor-pointer text-left"
+                        >
+                          {file}
+                        </button>
                         {isConflicted && (
                           <Badge tone="red">
                             <AlertTriangle className="w-3 h-3" aria-hidden="true" /> conflict
@@ -282,6 +290,49 @@ export function ThreeStageVisualizer({
           </div>
         </section>
       </div>
+
+      {inspectedFile && (
+        <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[var(--git-orange)]" aria-hidden="true" />
+              <span className="text-sm font-semibold font-mono">{inspectedFile}</span>
+              {inspectedFile in state.workingTree && (
+                <Badge tone="purple" className="font-mono">
+                  blob {gitBlobHash(state.workingTree[inspectedFile]).id.slice(0, 7)}
+                </Badge>
+              )}
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => setInspectedFile(null)}>
+              Close Inspector
+            </Button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div className="space-y-1">
+              <div className="font-semibold text-[var(--git-orange)]">Working Directory (Editable)</div>
+              <textarea
+                rows={5}
+                value={state.workingTree[inspectedFile] ?? ''}
+                onChange={(e) => onEditFile?.(inspectedFile, e.target.value)}
+                aria-label={`Edit ${inspectedFile}`}
+                className="w-full p-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] font-mono text-[11px]"
+              />
+            </div>
+            <div className="space-y-1">
+              <div className="font-semibold text-[var(--git-yellow)]">Staging Area (Index)</div>
+              <pre className="p-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] font-mono text-[11px] min-h-[108px] overflow-x-auto">
+                {state.index[inspectedFile] ?? '(not staged)'}
+              </pre>
+            </div>
+            <div className="space-y-1">
+              <div className="font-semibold text-[var(--git-green)]">HEAD Commit Snapshot</div>
+              <pre className="p-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-canvas)] font-mono text-[11px] min-h-[108px] overflow-x-auto">
+                {headSnap[inspectedFile] ?? '(not in HEAD)'}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -20,6 +20,17 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom', 'zustand'],
+          'viz-vendor': ['d3', 'framer-motion'],
+          'terminal-vendor': ['@xterm/xterm', '@xterm/addon-fit'],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',

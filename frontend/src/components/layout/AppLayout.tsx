@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
-import { Menu, X, Flame, ChevronRight, Sun, Moon, GitBranch } from 'lucide-react';
+import { Menu, X, Flame, ChevronRight, Sun, Moon, GitBranch, Search } from 'lucide-react';
 import { NAV_ITEMS } from './navigation';
+import { CommandPalette } from './CommandPalette';
 import { ALL_LESSONS } from '@/data/curriculum';
 import { useGitverseStore } from '@/store/useGitverseStore';
 import { resolveEffectiveScheme } from '@/lib/theme';
@@ -18,7 +19,19 @@ const SECTIONS: Array<'Learn' | 'Visual Labs' | 'Practice & Scenarios' | 'Refere
 
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const {
     completedLessonIds,
     xp,
@@ -180,6 +193,19 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPaletteOpen(true)}
+              className="hidden md:inline-flex text-xs text-[var(--text-secondary)] gap-2"
+              aria-label="Open quick command palette"
+            >
+              <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Quick Jump</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-[var(--bg-elevated)] border border-[var(--border-default)]">
+                Ctrl+K
+              </kbd>
+            </Button>
             <Badge tone="orange" className="font-mono">
               <Flame className="w-3 h-3" aria-hidden="true" /> {xp} XP
             </Badge>
@@ -212,6 +238,7 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

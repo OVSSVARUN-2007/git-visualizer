@@ -6,10 +6,11 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from app.api.v1 import auth, progress, sandbox
+from app.api.v1 import auth, catalog, progress, sandbox
 from app.core.config import get_settings
 from app.db.base import Base
-from app.db.session import engine
+from app.db.seed import seed_initial_catalog
+from app.db.session import SessionLocal, engine
 
 settings = get_settings()
 limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
@@ -18,6 +19,11 @@ limiter = Limiter(key_func=get_remote_address, default_limits=["120/minute"])
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_initial_catalog(db)
+    finally:
+        db.close()
     yield
 
 
@@ -55,6 +61,7 @@ def health():
 
 
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(catalog.router, prefix="/api/v1")
 app.include_router(progress.router, prefix="/api/v1")
 app.include_router(sandbox.router, prefix="/api/v1")
 

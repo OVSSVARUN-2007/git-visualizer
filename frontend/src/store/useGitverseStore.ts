@@ -26,6 +26,7 @@ export interface UserAccount {
 interface GitverseState {
   // Interactive lab state
   repoState: GitRepoState;
+  repoSnapshots: GitRepoState[];
   activePreset: SampleRepoPreset;
   commandHistory: CommandLogEntry[];
   terminalMode: TerminalMode;
@@ -49,6 +50,7 @@ interface GitverseState {
 
   // Actions
   runCommand: (cmd: string) => CommandResult;
+  undoLastCommand: () => void;
   resetRepo: (preset?: SampleRepoPreset) => void;
   editWorkingFile: (path: string, content: string) => void;
   runInteractiveRebase: (ontoId: string, ontoLabel: string, todo: RebaseTodoItem[]) => CommandResult;
@@ -70,6 +72,7 @@ export const useGitverseStore = create<GitverseState>()(
   persist(
     (set, get) => ({
       repoState: createSampleRepo('branched'),
+      repoSnapshots: [],
       activePreset: 'branched',
       commandHistory: [],
       terminalMode: 'simulation',
@@ -94,6 +97,7 @@ export const useGitverseStore = create<GitverseState>()(
         const result = executeGitCommand(current, cmd);
         set((s) => ({
           repoState: result.state,
+          repoSnapshots: [current, ...s.repoSnapshots.slice(0, 29)],
           commandHistory: [
             {
               id: Date.now() + Math.random(),
@@ -109,10 +113,22 @@ export const useGitverseStore = create<GitverseState>()(
         return result;
       },
 
+      undoLastCommand: () => {
+        const { repoSnapshots, commandHistory } = get();
+        if (repoSnapshots.length === 0) return;
+        const [previous, ...rest] = repoSnapshots;
+        set({
+          repoState: previous,
+          repoSnapshots: rest,
+          commandHistory: commandHistory.slice(1),
+        });
+      },
+
       resetRepo: (preset) => {
         const nextPreset = preset ?? get().activePreset;
         set({
           repoState: createSampleRepo(nextPreset),
+          repoSnapshots: [],
           activePreset: nextPreset,
           commandHistory: [],
         });

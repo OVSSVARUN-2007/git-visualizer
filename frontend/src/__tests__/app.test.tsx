@@ -3,36 +3,45 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import App from '../App';
 
 describe('GITVERSE UI & Navigation', () => {
-  it('renders dashboard with curriculum and XP metrics', () => {
+  it('renders dashboard with curriculum and XP metrics', async () => {
     window.history.pushState({}, '', '/');
     render(<App />);
-    expect(screen.getByRole('heading', { name: /Welcome back/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Welcome back/i })).toBeInTheDocument();
     expect(screen.getAllByText(/18 Modules/i).length).toBeGreaterThan(0);
   });
 
-  it('navigates to Command Explorer and filters commands', () => {
+  it('navigates to Command Explorer and filters commands', async () => {
     window.history.pushState({}, '', '/commands');
     render(<App />);
-    const search = screen.getByLabelText(/Search Git commands/i);
+    const search = await screen.findByLabelText(/Search Git commands/i);
     fireEvent.change(search, { target: { value: 'cat-file' } });
     expect(screen.getAllByText('git cat-file').length).toBeGreaterThan(0);
   });
 
-  it('navigates to Learning Roadmap and completes a lesson', () => {
+  it('navigates to Learning Roadmap and completes a lesson', async () => {
     window.history.pushState({}, '', '/roadmap');
     render(<App />);
-    expect(screen.getByRole('heading', { name: /Learning Roadmap — 18 Modules/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Learning Roadmap — 18 Modules/i })).toBeInTheDocument();
     const markBtn = screen.getByRole('button', { name: /Mark Complete/i });
     fireEvent.click(markBtn);
     expect(screen.getByRole('button', { name: /Completed/i })).toBeInTheDocument();
   });
 
-  it('renders Practice Arena and validates initial challenge feedback', () => {
+  it('renders Practice Arena and validates initial challenge feedback', async () => {
     window.history.pushState({}, '', '/practice');
     render(<App />);
-    expect(screen.getByRole('heading', { name: /Practice Arena/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Practice Arena/i })).toBeInTheDocument();
     const validateBtn = screen.getByRole('button', { name: /Validate Solution/i });
     fireEvent.click(validateBtn);
     expect(screen.getByText(/Not quite yet/i)).toBeInTheDocument();
+  });
+
+  it('opens Quick Jump Command Palette on button click', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    await screen.findByRole('heading', { name: /Welcome back/i });
+    const btn = screen.getByRole('button', { name: /Open quick command palette/i });
+    fireEvent.click(btn);
+    expect(screen.getByLabelText(/Search GITVERSE/i)).toBeInTheDocument();
   });
 });

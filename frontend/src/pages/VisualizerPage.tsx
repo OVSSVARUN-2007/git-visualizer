@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RotateCcw, Play, Pause, SkipForward } from 'lucide-react';
+import { RotateCcw, SkipForward, Undo2 } from 'lucide-react';
 import { useGitverseStore } from '@/store/useGitverseStore';
 import { getCurrentBranch, type SampleRepoPreset } from '@/engine/repoHelpers';
 import type { GitCommit } from '@/engine/types';
@@ -31,10 +31,12 @@ const DEMO_SCRIPT = [
 export function VisualizerPage() {
   const {
     repoState,
+    repoSnapshots,
     activePreset,
     terminalMode,
     setTerminalMode,
     runCommand,
+    undoLastCommand,
     resetRepo,
     editWorkingFile,
     commandHistory,
@@ -82,6 +84,17 @@ export function VisualizerPage() {
           </select>
           <Button size="sm" variant="outline" onClick={handleStepNext}>
             <SkipForward className="w-3.5 h-3.5" aria-hidden="true" /> Step Demo ({(stepIdx % DEMO_SCRIPT.length) + 1}/{DEMO_SCRIPT.length})
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={repoSnapshots.length === 0}
+            onClick={() => {
+              undoLastCommand();
+              setSelectedCommit(null);
+            }}
+          >
+            <Undo2 className="w-3.5 h-3.5" aria-hidden="true" /> Undo ({repoSnapshots.length})
           </Button>
           <Button
             size="sm"

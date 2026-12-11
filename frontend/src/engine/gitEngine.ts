@@ -3,6 +3,7 @@ import { gitBlobHash, gitObjectHash } from './hash';
 import {
   cloneState,
   createCommitObject,
+  createTreeAndBlobs,
   findMergeBase,
   getAncestors,
   getCurrentBranch,
@@ -1833,6 +1834,184 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
         state,
         'Enumerating objects: done.\nCounting objects: 100%, done.\nWriting objects: 100%, done.',
         'Compressed loose objects into packfile representation (unreachable objects kept until expiry).'
+      );
+    }
+
+    case 'prune': {
+      const dryRun = subArgs.includes('-n') || subArgs.includes('--dry-run');
+      const reachable = getReachableCommitIds(state);
+      const unreachable = Object.keys(state.objects.commits).filter((id) => !reachable.has(id));
+      if (!dryRun) {
+        unreachable.forEach((id) => {
+          delete state.objects.commits[id];
+        });
+        state.prunedObjects.push(...unreachable);
+      }
+      return okResult(
+        state,
+        unreachable.map((id) => `${id} commit`).join('\n'),
+        dryRun
+          ? `Previewed ${unreachable.length} unreachable commit(s) eligible for pruning.`
+          : `Pruned ${unreachable.length} unreachable commit object(s).`,
+        dryRun ? [] : ['gc']
+      );
+    }
+
+    case 'verify-pack': {
+      const commits = Object.values(state.objects.commits);
+      const lines = commits.map(
+        (c) => `${c.id} commit ${JSON.stringify(c).length} ${Math.max(40, Math.floor(JSON.stringify(c).length * 0.45))} 0`
+      );
+      return okResult(
+        state,
+        lines.join('\n'),
+        'Verified object checksums and delta depths inside simulated pack index.'
+      );
+    }
+
+    case 'update-index': {
+      const addFlag = subArgs.includes('--add');
+      const file = subArgs.find((a) => !a.startsWith('-'));
+      if (!file || !(file in state.workingTree)) {
+        return errResult(state, `error: ${file ?? ''}: cannot add to the index`, 'Specify an existing file in Working Directory.');
+      }
+      if (!addFlag && !(file in state.index)) {
+        return errResult(state, `error: ${file}: cannot add to the index - missing --add option?`, 'Pass `--add` for untracked files.');
+      }
+      state.index[file] = state.workingTree[file];
+      return okResult(state, '', `Updated \`.git/index\` entry for \`${file}\` directly via plumbing.`, ['working-to-index']);
+    }
+
+    case 'write-tree': {
+      const treeId = createTreeAndBlobs(state, state.index);
+      return okResult(state, treeId, `Wrote current Index snapshot into Tree object \`${treeId}\`.`);
+    }
+
+    case 'commit-tree': {
+      const treeRev = subArgs[0];
+      const pIdx = subArgs.indexOf('-p');
+      const mIdx = subArgs.indexOf('-m');
+      const parentId = pIdx !== -1 ? resolveRevision(state, subArgs[pIdx + 1] ?? '') : null;
+      const msg = mIdx !== -1 ? subArgs[mIdx + 1] ?? 'plumbing commit' : 'plumbing commit';
+      const treeObj = state.objects.trees[treeRev] ?? Object.values(state.objects.trees).find((t) => t.id.startsWith(treeRev ?? ''));
+      if (!treeObj) {
+        return errResult(state, `fatal: not a valid object name ${treeRev ?? ''}`, 'Specify a valid tree SHA-1 from `git write-tree`.', 128);
+      }
+      const snap: Record<string, string> = {};
+      for (const entry of treeObj.entries) {
+        snap[entry.name] = state.objects.blobs[entry.id]?.content ?? '';
+      }
+      const commit = createCommitObject(state, snap, parentId ? [parentId] : [], msg);
+      return okResult(state, commit.id, `Created raw Commit object \`${commit.id}\` without moving any branch pointer.`);
+    }
+
+    case 'notes': {
+      const action = subArgs[0] ?? 'list';
+      if (action === 'add') {
+        const mIdx = subArgs.indexOf('-m');
+        const noteText = mIdx !== -1 ? subArgs[mIdx + 1] ?? '' : '';
+        const target = subArgs.find((a, i) => i > 0 && !a.startsWith('-') && i !== mIdx + 1) ?? 'HEAD';
+        const cid = resolveRevision(state, target);
+        if (!cid) return errResult(state, `fatal: bad revision '${target}'`, 'Could not resolve target commit.', 128);
+        state.notes[cid] = noteText;
+        return okResult(state, '', `Attached note to commit \`${cid.slice(0, 7)}\`.`);
+      }
+      if (action === 'show') {
+        const cid = resolveRevision(state, subArgs[1] ?? 'HEAD');
+        if (!cid || !(cid in state.notes)) return errResult(state, 'error: no note found for object', 'No note attached to this commit.');
+        return okResult(state, state.notes[cid], `Read note attached to \`${cid.slice(0, 7)}\`.`);
+      }
+      const lines = Object.entries(state.notes).map(([cid, text]) => `${cid.slice(0, 7)}: ${text}`);
+      return okResult(state, lines.join('\n'), 'Listed commit notes (`refs/notes/commits`).');
+    }
+
+    case 'worktree': {
+      const action = subArgs[0] ?? 'list';
+      const headId = getHeadCommitId(state);
+      if (action === 'list') {
+        return okResult(
+          state,
+          `/workspace/gitverse-repo  ${headId?.slice(0, 7) ?? '0000000'} [${getCurrentBranch(state) ?? 'detached HEAD'}]`,
+          'Listed active working trees sharing this `.git` repository.'
+        );
+      }
+      return okResult(
+        state,
+        `Simulated worktree '${action}' validated. Switch to Real Sandbox Mode to test multi-directory worktrees on disk.`,
+        `Explained \`git worktree ${action}\`.`
+      );
+    }
+
+    case 'rerere': {
+      const action = subArgs[0] ?? 'status';
+      if (action === 'clear') return okResult(state, '', 'Cleared recorded conflict resolution cache in `.git/rr-cache`.');
+      return okResult(
+        state,
+        state.mergeState?.conflicts.map((c) => c.path).join('\n') ?? '',
+        'Inspected `rerere` (Reuse Recorded Resolution) conflict cache.'
+      );
+    }
+
+    case 'archive': {
+      const target = subArgs.find((a) => !a.startsWith('-')) ?? 'HEAD';
+      const cid = resolveRevision(state, target);
+      if (!cid) return errResult(state, `fatal: not a valid object name: ${target}`, 'Could not resolve revision.', 128);
+      const files = Object.keys(state.objects.commits[cid].snapshot).sort();
+      return okResult(
+        state,
+        `# Simulated archive manifest for ${cid.slice(0, 7)} (excluding .git/):\n` + files.join('\n'),
+        `Generated clean release file archive from \`${target}\` without \`.git\` metadata.`
+      );
+    }
+
+    case 'bundle': {
+      const action = subArgs[0] ?? 'create';
+      if (action === 'verify') {
+        return okResult(state, 'The bundle records 1 ref(s) and is valid.', 'Verified offline Git bundle prerequisites.');
+      }
+      return okResult(
+        state,
+        `Enumerating objects: ${Object.keys(state.objects.commits).length}, done.\nBundle created (${subArgs[1] ?? 'repo.bundle'}).`,
+        'Packed refs and reachable objects into a single portable offline `.bundle` file.'
+      );
+    }
+
+    case 'sparse-checkout': {
+      const action = subArgs[0] ?? 'list';
+      return okResult(
+        state,
+        action === 'list' ? '/*' : `Updated sparse-checkout cone (${action}).`,
+        `Simulated \`git sparse-checkout ${action}\` for large monorepo filtering.`
+      );
+    }
+
+    case 'check-ignore': {
+      const path = subArgs.find((a) => !a.startsWith('-'));
+      if (!path) return errResult(state, 'fatal: no path specified', 'Provide a path to test against `.gitignore`.');
+      const ignoreContent = state.workingTree['.gitignore'] ?? '';
+      const rules = ignoreContent.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+      const matchedLine = rules.findIndex((r) => path === r || path.startsWith(r.replace(/\/$/, '') + '/') || (r.startsWith('*.') && path.endsWith(r.slice(1))));
+      if (matchedLine === -1) {
+        return errResult(state, '', `Path \`${path}\` is NOT ignored by \`.gitignore\`.`, 1);
+      }
+      return okResult(
+        state,
+        `.gitignore:${matchedLine + 1}:${rules[matchedLine]}\t${path}`,
+        `Path \`${path}\` matched ignore rule \`${rules[matchedLine]}\` in \`.gitignore\`.`
+      );
+    }
+
+    case 'check-attr': {
+      const attr = subArgs[0] ?? 'text';
+      const path = subArgs[1] ?? 'README.md';
+      return okResult(state, `${path}: ${attr}: unspecified`, `Checked \`.gitattributes\` for \`${path}\`.`);
+    }
+
+    case 'maintenance': {
+      return okResult(
+        state,
+        'Running maintenance tasks: gc, commit-graph, incremental-repack... done.',
+        'Simulated background repository maintenance optimization.'
       );
     }
 
