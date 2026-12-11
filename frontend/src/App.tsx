@@ -19,6 +19,7 @@ const WorkflowAcademyPage = lazy(() => import('@/pages/WorkflowAcademyPage').the
 const ConflictLabPage = lazy(() => import('@/pages/ConflictLabPage').then((m) => ({ default: m.ConflictLabPage })));
 const PracticeArenaPage = lazy(() => import('@/pages/PracticeArenaPage').then((m) => ({ default: m.PracticeArenaPage })));
 const ScenariosPage = lazy(() => import('@/pages/ScenariosPage').then((m) => ({ default: m.ScenariosPage })));
+const CertificationExamPage = lazy(() => import('@/pages/CertificationExamPage').then((m) => ({ default: m.CertificationExamPage })));
 const TroubleshootingPage = lazy(() => import('@/pages/TroubleshootingPage').then((m) => ({ default: m.TroubleshootingPage })));
 const GlossaryPage = lazy(() => import('@/pages/GlossaryPage').then((m) => ({ default: m.GlossaryPage })));
 const CheatSheetsPage = lazy(() => import('@/pages/CheatSheetsPage').then((m) => ({ default: m.CheatSheetsPage })));
@@ -68,6 +69,7 @@ export function App() {
             <Route path="/conflicts" element={<ConflictLabPage />} />
             <Route path="/practice" element={<PracticeArenaPage />} />
             <Route path="/scenarios" element={<ScenariosPage />} />
+            <Route path="/exam" element={<CertificationExamPage />} />
             <Route path="/troubleshooting" element={<TroubleshootingPage />} />
             <Route path="/glossary" element={<GlossaryPage />} />
             <Route path="/cheatsheets" element={<CheatSheetsPage />} />

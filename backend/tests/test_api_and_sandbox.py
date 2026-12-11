@@ -64,9 +64,24 @@ def test_auth_and_progress_sync():
         assert sync.status_code == 200
         assert sync.json()["xp"] >= 165
 
+        sub = client.post(
+            "/api/v1/progress/challenges/ch-init-commit/submit",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"passed": True, "commands": ["git init", "git add README.md"]},
+        )
+        assert sub.status_code == 200
+
+        quiz = client.post(
+            "/api/v1/progress/quizzes/mod-01-l1/attempt",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"score": 1, "total": 1},
+        )
+        assert quiz.status_code == 200
+
         prog = client.get("/api/v1/progress/me", headers={"Authorization": f"Bearer {token}"})
         assert prog.status_code == 200
         assert "mod-01-l1" in prog.json()["completed_lessons"]
+        assert "ch-init-commit" in prog.json()["completed_challenges"]
 
 
 def test_real_git_sandbox_lifecycle_and_hash_parity():

@@ -12,6 +12,7 @@ import {
   Users,
   Workflow,
   AlertTriangle,
+  Award,
   FlaskConical,
   Swords,
   LifeBuoy,
@@ -50,6 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/workflows', label: 'Git Workflow Academy', icon: Workflow, section: 'Practice & Scenarios' },
   { to: '/practice', label: 'Practice Arena', icon: Swords, section: 'Practice & Scenarios' },
   { to: '/scenarios', label: 'Real-world Scenarios', icon: LifeBuoy, section: 'Practice & Scenarios' },
+  { to: '/exam', label: 'Certification Exam', icon: Award, section: 'Practice & Scenarios' },
 
   { to: '/troubleshooting', label: 'Git Troubleshooting', icon: Wrench, section: 'Reference' },
   { to: '/glossary', label: 'Git Glossary', icon: BookOpen, section: 'Reference' },

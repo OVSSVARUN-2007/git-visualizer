@@ -3,6 +3,7 @@ import { GitPullRequest, ShieldCheck, CheckCircle2, RotateCcw, ArrowRight } from
 import { executeGitCommand } from '@/engine/gitEngine';
 import { createSampleRepo } from '@/engine/repoHelpers';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
+import { MultiDevRemoteLab } from '@/components/visualizer/MultiDevRemoteLab';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
@@ -111,6 +112,8 @@ export function CollaborationPage() {
       </div>
 
       <CommitGraphSvg state={state} height={340} title="Collaborative Fork & PR Topology" />
+
+      <MultiDevRemoteLab />
     </div>
   );
 }

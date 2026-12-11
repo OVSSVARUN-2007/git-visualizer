@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
   BookOpen,
   CheckCircle2,
+  Compass,
   Flame,
   FlaskConical,
   GitBranch,
@@ -17,11 +18,13 @@ import { ALL_LESSONS, CURRICULUM_MODULES, getLessonById } from '@/data/curriculu
 import { ALL_GIT_COMMANDS } from '@/data/commands';
 import { PRACTICE_CHALLENGES } from '@/data/challenges';
 import { computeEarnedBadges, useGitverseStore } from '@/store/useGitverseStore';
+import { BeginnerTourModal } from '@/components/layout/BeginnerTourModal';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 
 export function DashboardPage() {
+  const [tourOpen, setTourOpen] = useState(false);
   const {
     completedLessonIds,
     studiedCommandIds,
@@ -100,6 +103,10 @@ export function DashboardPage() {
                 Files &amp; Experiments
               </Button>
             </Link>
+            <Button variant="ghost" onClick={() => setTourOpen(true)}>
+              <Compass className="w-4 h-4 text-[var(--git-blue)]" aria-hidden="true" />
+              Guided Tour
+            </Button>
           </div>
         </div>
 
@@ -291,6 +298,7 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+      <BeginnerTourModal open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
   );
 }

@@ -279,6 +279,14 @@ export const useGitverseStore = create<GitverseState>()(
           quizScores: { ...state.quizScores, [lessonId]: { score, total } },
           xp: state.xp + bonus,
         });
+        const token = get().authToken;
+        if (token) {
+          void fetch(`/api/v1/progress/quizzes/${encodeURIComponent(lessonId)}/attempt`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ score, total }),
+          }).catch(() => {});
+        }
         syncProgressToApi(get());
       },
 
@@ -289,6 +297,14 @@ export const useGitverseStore = create<GitverseState>()(
           completedChallengeIds: [...state.completedChallengeIds, challengeId],
           xp: state.xp + xpReward,
         });
+        const token = get().authToken;
+        if (token) {
+          void fetch(`/api/v1/progress/challenges/${encodeURIComponent(challengeId)}/submit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ passed: true, commands: [] }),
+          }).catch(() => {});
+        }
         syncProgressToApi(get());
       },
 

@@ -74,6 +74,35 @@ export function ThreeStageVisualizer({
         </div>
       )}
 
+      {state.initialized && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-[var(--git-orange)]">Working Dir ({workingFiles.length})</span>
+            <motion.span
+              key={`add-${indexFiles.length}`}
+              initial={{ x: -6, opacity: 0.4 }}
+              animate={{ x: 0, opacity: 1 }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--git-yellow-soft)] text-[var(--git-yellow)] font-mono text-[11px]"
+            >
+              git add →
+            </motion.span>
+            <span className="font-semibold text-[var(--git-yellow)]">Index ({indexFiles.length})</span>
+            <motion.span
+              key={`commit-${headId ?? 'unborn'}`}
+              initial={{ x: -6, opacity: 0.4 }}
+              animate={{ x: 0, opacity: 1 }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--git-green-soft)] text-[var(--git-green)] font-mono text-[11px]"
+            >
+              git commit →
+            </motion.span>
+            <span className="font-semibold text-[var(--git-green)]">
+              Repo ({Object.keys(state.objects.commits).length} commits)
+            </span>
+          </div>
+          <span className="text-[11px] text-[var(--text-muted)]">Click any filename below to edit &amp; diff</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
         {/* Stage 1: Working Directory */}
         <section

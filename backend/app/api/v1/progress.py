@@ -96,3 +96,44 @@ def get_my_progress(
         "completed_challenges": challenges,
         "quiz_attempts": quizzes,
     }
+
+
+class ChallengeSubmitRequest(BaseModel):
+    passed: bool
+    commands: list[str] = Field(default_factory=list)
+
+
+@router.post("/challenges/{challenge_id}/submit")
+def submit_challenge(
+    challenge_id: str,
+    payload: ChallengeSubmitRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    sub = ChallengeSubmission(
+        user_id=current_user.id,
+        challenge_id=challenge_id,
+        passed=payload.passed,
+        commands_json=payload.commands,
+    )
+    db.add(sub)
+    db.commit()
+    return {"status": "recorded", "challenge_id": challenge_id, "passed": payload.passed}
+
+
+@router.post("/quizzes/{lesson_id}/attempt")
+def record_quiz_attempt(
+    lesson_id: str,
+    payload: QuizScoreInput,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    attempt = QuizAttempt(
+        user_id=current_user.id,
+        lesson_id=lesson_id,
+        score=payload.score,
+        total=payload.total,
+    )
+    db.add(attempt)
+    db.commit()
+    return {"status": "recorded", "lesson_id": lesson_id, "score": payload.score, "total": payload.total}

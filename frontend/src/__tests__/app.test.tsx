@@ -67,4 +67,26 @@ describe('GITVERSE UI & Navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: /Test Secret Block/i }));
     expect(screen.getAllByText(/pre-commit/i).length).toBeGreaterThan(0);
   });
+
+  it('renders Collaboration Multi-Dev Remote Sync simulator', async () => {
+    window.history.pushState({}, '', '/collaboration');
+    render(<App />);
+    expect(await screen.findByText(/Alice vs Bob vs Origin/i, {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('renders Internals Packfile Delta Compression visualizer', async () => {
+    window.history.pushState({}, '', '/internals');
+    render(<App />);
+    expect(
+      await screen.findByText(/Loose Objects vs Packfile Delta Compression/i, {}, { timeout: 3000 })
+    ).toBeInTheDocument();
+  });
+
+  it('renders GITVERSE Mastery Certification Exam', async () => {
+    window.history.pushState({}, '', '/exam');
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: /GITVERSE Mastery Certification Exam/i }, { timeout: 3000 })
+    ).toBeInTheDocument();
+  });
 });

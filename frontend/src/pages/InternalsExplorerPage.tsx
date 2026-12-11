@@ -4,13 +4,14 @@ import { gitBlobHash } from '@/engine/hash';
 import { executeGitCommand } from '@/engine/gitEngine';
 import { createSampleRepo } from '@/engine/repoHelpers';
 import { InternalsGraph } from '@/components/visualizer/InternalsGraph';
+import { PackfileVisualizer } from '@/components/visualizer/PackfileVisualizer';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
 import { useGitverseStore } from '@/store/useGitverseStore';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
 export function InternalsExplorerPage() {
-  const { repoState } = useGitverseStore();
+  const { repoState, runCommand } = useGitverseStore();
   const [hashInput, setHashInput] = useState('hello\n');
   const computed = gitBlobHash(hashInput);
 
@@ -83,6 +84,9 @@ export function InternalsExplorerPage() {
 
       {/* Object Graph Explorer */}
       <InternalsGraph state={repoState} />
+
+      {/* Packfile & Delta Compression Explorer */}
+      <PackfileVisualizer state={repoState} onRunCommand={(cmd) => runCommand(cmd)} />
 
       {/* Side-by-Side Reset vs Revert Visualizer */}
       <section className="space-y-3 pt-2">
