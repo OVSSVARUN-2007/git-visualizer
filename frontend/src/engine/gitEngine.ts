@@ -542,6 +542,7 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
       const amend = subArgs.includes('--amend');
       const stageTracked = subArgs.includes('-a') || subArgs.includes('--all');
       const allowEmpty = subArgs.includes('--allow-empty');
+      const noVerify = subArgs.includes('--no-verify') || subArgs.includes('-n');
       let message = '';
       const mIdx = subArgs.indexOf('-m');
       if (mIdx !== -1 && subArgs[mIdx + 1] !== undefined) {
@@ -606,6 +607,41 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
           'nothing to commit (use "git add <file>..." to stage changes)',
           'The Staging Area matches HEAD. Stage changes with `git add` before committing.'
         );
+      }
+
+      if (!noVerify && state.hooks) {
+        if (state.hooks.preCommitSecretCheck) {
+          for (const [path, content] of Object.entries(state.index)) {
+            if (/(API_KEY|SECRET_KEY|AWS_SECRET|PRIVATE_KEY)\s*=/.test(content)) {
+              return errResult(
+                state,
+                `[pre-commit hook] BLOCKED: Potential secret detected in staged file '${path}'.\nhint: Remove the secret or pass --no-verify to bypass (not recommended).`,
+                `The \`.git/hooks/pre-commit\` hook aborted the commit because \`${path}\` contains a matching secret pattern.`
+              );
+            }
+          }
+        }
+        if (state.hooks.preCommitNoTodo) {
+          for (const [path, content] of Object.entries(state.index)) {
+            if (/\bTODO\b|\bFIXME\b/.test(content)) {
+              return errResult(
+                state,
+                `[pre-commit hook] BLOCKED: Unresolved TODO/FIXME found in staged file '${path}'.`,
+                `The \`.git/hooks/pre-commit\` hook blocked committing \`TODO\`/\`FIXME\` markers.`
+              );
+            }
+          }
+        }
+        if (state.hooks.commitMsgConventional) {
+          const okConv = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: .{3,}/.test(message);
+          if (!okConv) {
+            return errResult(
+              state,
+              `[commit-msg hook] BLOCKED: Commit message "${message}" does not follow Conventional Commits (e.g., "feat: add login").`,
+              `The \`.git/hooks/commit-msg\` hook rejected the message because it lacks a valid Conventional Commit prefix.`
+            );
+          }
+        }
       }
 
       const parents: string[] = [];
@@ -1527,6 +1563,15 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
       const branchName = positional[1] ?? getCurrentBranch(state);
       const force = subArgs.includes('--force') || subArgs.includes('-f');
       const forceWithLease = subArgs.includes('--force-with-lease');
+      const noVerify = subArgs.includes('--no-verify');
+
+      if (!noVerify && state.hooks?.prePushProtectMain && branchName === 'main') {
+        return errResult(
+          state,
+          `[pre-push hook] BLOCKED: Direct pushes to 'main' are disabled by .git/hooks/pre-push.\nhint: Push a feature branch and open a Pull Request (or pass --no-verify).`,
+          `The \`.git/hooks/pre-push\` hook prevented pushing directly to \`main\`.`
+        );
+      }
 
       const remote = state.remotes[remoteName];
       if (!remote) return errResult(state, `fatal: '${remoteName}' does not appear to be a git repository`, 'Remote not configured.', 128);
@@ -1695,27 +1740,39 @@ export function executeGitCommand(prevState: GitRepoState, rawInput: string): Co
         state.bisectState.badId = subArgs[1] ? resolveRevision(state, subArgs[1]) : getHeadCommitId(state);
       } else if (action === 'good') {
         const gid = subArgs[1] ? resolveRevision(state, subArgs[1]) : getHeadCommitId(state);
-        if (gid) state.bisectState.goodIds.push(gid);
+        if (gid && !state.bisectState.goodIds.includes(gid)) {
+          state.bisectState.goodIds.push(gid);
+        }
       }
       if (state.bisectState.badId && state.bisectState.goodIds.length > 0) {
-        const range = collectLinearRange(state, state.bisectState.goodIds[0], state.bisectState.badId);
+        const goodSet = new Set(state.bisectState.goodIds);
+        const range: GitCommit[] = [];
+        let cursor: string | undefined = state.bisectState.badId;
+        while (cursor && !goodSet.has(cursor)) {
+          const c: GitCommit | undefined = state.objects.commits[cursor];
+          if (!c) break;
+          range.unshift(c);
+          cursor = c.parents[0];
+        }
+        state.bisectState.candidates = range.map((c) => c.id);
         if (range.length <= 1) {
           const culprit = state.objects.commits[state.bisectState.badId];
           state.bisectState.culpritId = culprit?.id ?? null;
+          state.bisectState.currentId = culprit?.id ?? null;
           return okResult(
             state,
             `${culprit?.id} is the first bad commit\ncommit ${culprit?.id}\n    ${culprit?.message}`,
             `Binary search narrowed down the regression to \`${culprit?.shortId}\`.`
           );
         }
-        const mid = range[Math.floor(range.length / 2)];
+        const mid = range[Math.floor((range.length - 1) / 2)];
         state.bisectState.currentId = mid.id;
         state.HEAD = { type: 'detached', commitId: mid.id };
         state.workingTree = { ...mid.snapshot };
         state.index = { ...mid.snapshot };
         return okResult(
           state,
-          `Bisecting: ${range.length} revisions left to test after this\n[${mid.shortId}] ${mid.message}`,
+          `Bisecting: ${range.length - 1} revisions left to test after this\n[${mid.shortId}] ${mid.message}`,
           `Checked out midpoint commit \`${mid.shortId}\` for testing.`,
           ['head-switch']
         );

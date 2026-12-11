@@ -303,6 +303,12 @@ export function CommitGraphSvg({
             const r = node.isHead ? 18 : 15;
             const labelY = node.y + 34;
 
+            const bisect = state.bisectState;
+            const isBisectGood = Boolean(bisect?.active && bisect.goodIds.includes(node.commit.id));
+            const isBisectBad = Boolean(bisect?.active && bisect.badId === node.commit.id);
+            const isBisectCulprit = Boolean(bisect?.active && bisect.culpritId === node.commit.id);
+            const isBisectCurrent = Boolean(bisect?.active && bisect.currentId === node.commit.id && !isBisectCulprit);
+
             return (
               <g
                 key={node.commit.id}
@@ -319,6 +325,23 @@ export function CommitGraphSvg({
                   }
                 }}
               >
+                {/* Bisect state ring */}
+                {(isBisectGood || isBisectBad || isBisectCulprit || isBisectCurrent) && (
+                  <circle
+                    r={28}
+                    fill="none"
+                    stroke={
+                      isBisectGood
+                        ? 'var(--git-green)'
+                        : isBisectCurrent
+                          ? 'var(--git-yellow)'
+                          : 'var(--git-red)'
+                    }
+                    strokeWidth={2.5}
+                    strokeDasharray={isBisectCurrent ? '4 3' : undefined}
+                  />
+                )}
+
                 {/* HEAD pulse halo */}
                 {node.isHead && (
                   <circle
@@ -421,6 +444,34 @@ export function CommitGraphSvg({
                       </text>
                     </g>
                   ))}
+
+                  {(isBisectGood || isBisectBad || isBisectCulprit || isBisectCurrent) && (
+                    <g transform="translate(-32, 16)">
+                      <rect
+                        width={64}
+                        height={15}
+                        rx={4}
+                        fill={
+                          isBisectGood
+                            ? 'var(--git-green)'
+                            : isBisectCurrent
+                              ? 'var(--git-yellow)'
+                              : 'var(--git-red)'
+                        }
+                      />
+                      <text
+                        x={32}
+                        y={11}
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        fontWeight="700"
+                        fontFamily="var(--font-mono)"
+                        fill={isBisectCurrent ? '#111827' : '#ffffff'}
+                      >
+                        {isBisectCulprit ? 'CULPRIT' : isBisectBad ? 'BAD' : isBisectGood ? 'GOOD' : 'TEST'}
+                      </text>
+                    </g>
+                  )}
                 </g>
 
                 {/* Commit message below node */}

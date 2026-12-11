@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { executeGitCommand, startRebaseExecution } from '@/engine/gitEngine';
 import { createSampleRepo, type SampleRepoPreset } from '@/engine/repoHelpers';
-import type { CommandResult, GitRepoState, RebaseTodoItem } from '@/engine/types';
+import type { CommandResult, GitHooksConfig, GitRepoState, RebaseTodoItem } from '@/engine/types';
 import { ALL_LESSONS, CURRICULUM_MODULES } from '@/data/curriculum';
 import { applyColorScheme, getStoredColorScheme, type ColorSchemePreference } from '@/lib/theme';
 import type { TerminalMode } from '@/components/terminal/GitTerminal';
@@ -54,6 +54,8 @@ interface GitverseState {
   resetRepo: (preset?: SampleRepoPreset) => void;
   editWorkingFile: (path: string, content: string) => void;
   deleteWorkingFile: (path: string) => void;
+  stagePartialFile: (path: string, indexContent: string, description: string) => void;
+  setHookRule: (key: keyof GitHooksConfig, enabled: boolean) => void;
   importRepoState: (nextState: GitRepoState) => void;
   runInteractiveRebase: (ontoId: string, ontoLabel: string, todo: RebaseTodoItem[]) => CommandResult;
   setTerminalMode: (mode: TerminalMode) => void;
@@ -159,6 +161,42 @@ export const useGitverseStore = create<GitverseState>()(
             },
           };
         });
+      },
+
+      stagePartialFile: (path, indexContent, description) => {
+        set((s) => ({
+          repoSnapshots: [s.repoState, ...s.repoSnapshots.slice(0, 29)],
+          repoState: {
+            ...s.repoState,
+            index: {
+              ...s.repoState.index,
+              [path]: indexContent,
+            },
+          },
+          commandHistory: [
+            {
+              id: Date.now() + Math.random(),
+              command: `git add -p ${path}`,
+              ok: true,
+              stdout: description,
+              stderr: '',
+              explanation: `Partially staged selected hunk(s) of \`${path}\` into \`.git/index\` while leaving remaining edits unstaged.`,
+            },
+            ...s.commandHistory.slice(0, 49),
+          ],
+        }));
+      },
+
+      setHookRule: (key, enabled) => {
+        set((s) => ({
+          repoState: {
+            ...s.repoState,
+            hooks: {
+              ...s.repoState.hooks,
+              [key]: enabled,
+            },
+          },
+        }));
       },
 
       importRepoState: (nextState) => {

@@ -59,5 +59,12 @@ describe('GITVERSE UI & Navigation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Run Complete Experiment/i }));
     expect(screen.getByText(/Experiment Command Journal/i)).toBeInTheDocument();
+
+    // Test interactive Bisect Lab & Hooks Lab inside Experiments Studio
+    fireEvent.click(screen.getByRole('button', { name: /Launch 6-Commit Bisect Lab/i }));
+    expect(screen.getByText(/Checked-out test commit/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Test Secret Block/i }));
+    expect(screen.getAllByText(/pre-commit/i).length).toBeGreaterThan(0);
   });
 });

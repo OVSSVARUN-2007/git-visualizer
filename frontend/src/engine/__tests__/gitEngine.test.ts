@@ -161,4 +161,55 @@ describe('Git simulation engine', () => {
     expect(diffRange.ok).toBe(true);
     expect(diffRange.stdout).toContain('auth.ts');
   });
+
+  it('enforces .git/hooks on commit/push and supports --no-verify', () => {
+    let state = createSampleRepo('basic');
+    state = {
+      ...state,
+      hooks: {
+        preCommitSecretCheck: true,
+        preCommitNoTodo: false,
+        commitMsgConventional: true,
+        prePushProtectMain: true,
+      },
+      workingTree: { ...state.workingTree, 'env.txt': 'API_KEY=secret123\n' },
+    };
+    state = executeGitCommand(state, 'git add env.txt').state;
+
+    const blockedSecret = executeGitCommand(state, 'git commit -m "feat: add env"');
+    expect(blockedSecret.ok).toBe(false);
+    expect(blockedSecret.stderr).toContain('pre-commit hook');
+
+    const cleanState = executeGitCommand(
+      { ...state, workingTree: { ...state.workingTree, 'env.txt': 'SAFE=true\n' } },
+      'git add env.txt'
+    ).state;
+    const badMsg = executeGitCommand(cleanState, 'git commit -m "bad msg"');
+    expect(badMsg.ok).toBe(false);
+    expect(badMsg.stderr).toContain('commit-msg hook');
+
+    const okCommit = executeGitCommand(cleanState, 'git commit -m "feat: safe config"');
+    expect(okCommit.ok).toBe(true);
+
+    const blockedPush = executeGitCommand(okCommit.state, 'git push origin main');
+    expect(blockedPush.ok).toBe(false);
+    expect(blockedPush.stderr).toContain('pre-push hook');
+  });
+
+  it('runs exact binary search with git bisect across 6 commits', () => {
+    let state = createSampleRepo('bisect');
+    state = executeGitCommand(state, 'git bisect start').state;
+    state = executeGitCommand(state, 'git bisect bad HEAD').state;
+    state = executeGitCommand(state, 'git bisect good HEAD~4').state;
+
+    let steps = 0;
+    while (!state.bisectState?.culpritId && steps < 5) {
+      const hasBug = Boolean(state.workingTree['calc.ts']?.includes('BUG'));
+      state = executeGitCommand(state, hasBug ? 'git bisect bad' : 'git bisect good').state;
+      steps++;
+    }
+    expect(state.bisectState?.culpritId).toBeTruthy();
+    const culpritMsg = state.objects.commits[state.bisectState!.culpritId!].message;
+    expect(culpritMsg).toContain('optimize arithmetic');
+  });
 });

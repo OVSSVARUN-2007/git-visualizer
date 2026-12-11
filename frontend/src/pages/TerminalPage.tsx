@@ -2,6 +2,7 @@ import React from 'react';
 import { useGitverseStore } from '@/store/useGitverseStore';
 import { getCurrentBranch, getFileStatuses } from '@/engine/repoHelpers';
 import { GitTerminal } from '@/components/terminal/GitTerminal';
+import { RealSandboxFileDrawer } from '@/components/terminal/RealSandboxFileDrawer';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
 import { Badge } from '@/components/ui/Badge';
 
@@ -22,7 +23,7 @@ export function TerminalPage() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-7">
+        <div className="xl:col-span-7 space-y-4">
           <GitTerminal
             mode={terminalMode}
             onModeChange={setTerminalMode}
@@ -30,6 +31,7 @@ export function TerminalPage() {
             onExecuteSimulation={runCommand}
             onReset={() => resetRepo('basic')}
           />
+          {terminalMode === 'real' && <RealSandboxFileDrawer />}
         </div>
 
         <div className="xl:col-span-5 space-y-4">

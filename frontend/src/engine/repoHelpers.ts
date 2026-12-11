@@ -45,6 +45,12 @@ export function createUninitializedRepo(): GitRepoState {
     cherryPickState: null,
     bisectState: null,
     notes: {},
+    hooks: {
+      preCommitSecretCheck: false,
+      preCommitNoTodo: false,
+      commitMsgConventional: false,
+      prePushProtectMain: false,
+    },
     prunedObjects: [],
     stepCounter: 0,
   };
@@ -440,7 +446,7 @@ export function threeWayMergeSnapshots(
   return { merged, conflicts };
 }
 
-export type SampleRepoPreset = 'empty' | 'basic' | 'branched' | 'conflict' | 'rebase' | 'recovery';
+export type SampleRepoPreset = 'empty' | 'basic' | 'branched' | 'conflict' | 'rebase' | 'recovery' | 'bisect';
 
 export function createSampleRepo(preset: SampleRepoPreset = 'branched'): GitRepoState {
   if (preset === 'empty') {
@@ -489,6 +495,38 @@ export function createSampleRepo(preset: SampleRepoPreset = 'branched'): GitRepo
       commits: { [c1.id]: c1, [c2.id]: c2 },
     };
     s.remoteBranches['origin/main'] = c2.id;
+    return s;
+  }
+
+  if (preset === 'bisect') {
+    const c3 = createCommitObject(
+      s,
+      { ...c2.snapshot, 'calc.ts': 'export const add = (a: number, b: number) => a + b;\n' },
+      [c2.id],
+      'feat(calc): add calculator helper'
+    );
+    const c4 = createCommitObject(
+      s,
+      { ...c3.snapshot, 'calc.ts': 'export const add = (a: number, b: number) => a - b; // BUG\n' },
+      [c3.id],
+      'refactor(calc): optimize arithmetic'
+    );
+    const c5 = createCommitObject(
+      s,
+      { ...c4.snapshot, 'ui.ts': 'export const title = "GitVerse";\n' },
+      [c4.id],
+      'feat(ui): update header banner'
+    );
+    const c6 = createCommitObject(
+      s,
+      { ...c5.snapshot, 'README.md': c2.snapshot['README.md'] + 'Release notes added.\n' },
+      [c5.id],
+      'docs: update release notes'
+    );
+    s.branches['main'] = c6.id;
+    pushReflog(s, c6.id, 'commit', c6.message);
+    s.workingTree = { ...c6.snapshot };
+    s.index = { ...c6.snapshot };
     return s;
   }
 

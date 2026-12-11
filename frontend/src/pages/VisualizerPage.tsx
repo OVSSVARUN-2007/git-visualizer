@@ -6,6 +6,7 @@ import type { GitCommit } from '@/engine/types';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
 import { CommitInspector } from '@/components/visualizer/CommitInspector';
 import { CommitDiffComparator } from '@/components/visualizer/CommitDiffComparator';
+import { BisectLabPanel } from '@/components/visualizer/BisectLabPanel';
 import { ThreeStageVisualizer } from '@/components/visualizer/ThreeStageVisualizer';
 import { GitTerminal } from '@/components/terminal/GitTerminal';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +18,7 @@ const PRESETS: { id: SampleRepoPreset; label: string }[] = [
   { id: 'conflict', label: 'Conflict Ready' },
   { id: 'rebase', label: 'Rebase Ready' },
   { id: 'recovery', label: 'Reflog Recovery' },
+  { id: 'bisect', label: 'Bisect Regression (6 commits)' },
   { id: 'empty', label: 'Empty Repo' },
 ];
 
@@ -176,6 +178,12 @@ export function VisualizerPage() {
       />
 
       <CommitDiffComparator state={repoState} onImportState={importRepoState} />
+
+      <BisectLabPanel
+        state={repoState}
+        onRunCommand={(cmd) => runCommand(cmd)}
+        onResetPreset={(p) => resetRepo(p)}
+      />
     </div>
   );
 }

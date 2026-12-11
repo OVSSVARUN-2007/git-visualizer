@@ -149,6 +149,13 @@ export type GitHead =
   | { type: 'detached'; commitId: string }
   | { type: 'unborn'; ref: string };
 
+export interface GitHooksConfig {
+  preCommitSecretCheck: boolean;
+  preCommitNoTodo: boolean;
+  commitMsgConventional: boolean;
+  prePushProtectMain: boolean;
+}
+
 export interface GitConfig {
   userName: string;
   userEmail: string;
@@ -180,6 +187,7 @@ export interface GitRepoState {
   cherryPickState: CherryPickState | null;
   bisectState: BisectState | null;
   notes: Record<string, string>;
+  hooks: GitHooksConfig;
   prunedObjects: string[];
   stepCounter: number;
 }

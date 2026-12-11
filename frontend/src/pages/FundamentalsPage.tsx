@@ -2,12 +2,13 @@ import React from 'react';
 import { RotateCcw, Play } from 'lucide-react';
 import { useGitverseStore } from '@/store/useGitverseStore';
 import { ThreeStageVisualizer } from '@/components/visualizer/ThreeStageVisualizer';
+import { PatchStagingPanel } from '@/components/visualizer/PatchStagingPanel';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
 export function FundamentalsPage() {
-  const { repoState, runCommand, resetRepo, editWorkingFile, commandHistory } = useGitverseStore();
+  const { repoState, runCommand, resetRepo, editWorkingFile, stagePartialFile, commandHistory } = useGitverseStore();
   const latest = commandHistory[0];
 
   return (
@@ -73,6 +74,12 @@ export function FundamentalsPage() {
       <ThreeStageVisualizer
         state={repoState}
         onRunCommand={(cmd) => runCommand(cmd)}
+        onEditFile={editWorkingFile}
+      />
+
+      <PatchStagingPanel
+        state={repoState}
+        onStagePartial={stagePartialFile}
         onEditFile={editWorkingFile}
       />
 

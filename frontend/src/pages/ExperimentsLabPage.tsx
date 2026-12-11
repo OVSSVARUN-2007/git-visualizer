@@ -17,7 +17,11 @@ import { gitBlobHash } from '@/engine/hash';
 import { getCurrentBranch, getFileStatuses, matchGitignoreRule, type SampleRepoPreset } from '@/engine/repoHelpers';
 import { CommitGraphSvg } from '@/components/visualizer/CommitGraphSvg';
 import { CommitDiffComparator } from '@/components/visualizer/CommitDiffComparator';
+import { PatchStagingPanel } from '@/components/visualizer/PatchStagingPanel';
+import { HooksLabPanel } from '@/components/visualizer/HooksLabPanel';
+import { BisectLabPanel } from '@/components/visualizer/BisectLabPanel';
 import { GitTerminal } from '@/components/terminal/GitTerminal';
+import { RealSandboxFileDrawer } from '@/components/terminal/RealSandboxFileDrawer';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 
@@ -125,6 +129,8 @@ export function ExperimentsLabPage() {
     resetRepo,
     editWorkingFile,
     deleteWorkingFile,
+    stagePartialFile,
+    setHookRule,
     importRepoState,
     commandHistory,
   } = useGitverseStore();
@@ -479,6 +485,26 @@ export function ExperimentsLabPage() {
           <CommitDiffComparator state={repoState} onImportState={importRepoState} />
         </div>
       </div>
+
+      {terminalMode === 'real' && <RealSandboxFileDrawer />}
+
+      <PatchStagingPanel
+        state={repoState}
+        onStagePartial={stagePartialFile}
+        onEditFile={editWorkingFile}
+      />
+
+      <HooksLabPanel
+        state={repoState}
+        onToggleHook={setHookRule}
+        onRunCommand={(cmd) => runCommand(cmd)}
+      />
+
+      <BisectLabPanel
+        state={repoState}
+        onRunCommand={(cmd) => runCommand(cmd)}
+        onResetPreset={(p) => resetRepo(p)}
+      />
 
       {/* Safety reminder */}
       <div className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
